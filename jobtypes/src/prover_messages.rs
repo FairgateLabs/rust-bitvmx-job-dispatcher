@@ -139,7 +139,7 @@ mod tests {
         gpu_build: bool,
         /// `nvidia-smi` finds a GPU.
         gpu_answers: bool,
-        /// The stark fails.
+        /// prove-succinct, which makes the stark, fails.
         stark_fails: bool,
     }
 
@@ -167,7 +167,7 @@ mod tests {
         let log = root.join("calls.log");
         let stark_exit = if machine.stark_fails { 3 } else { 0 };
         let prover = format!(
-            "#!/bin/sh\necho \"$(basename \"$0\") $*\" >> '{}'\n[ \"$1\" = prove-stark ] && exit {stark_exit}\nexit 0\n",
+            "#!/bin/sh\necho \"$(basename \"$0\") $*\" >> '{}'\n[ \"$1\" = prove-succinct ] && exit {stark_exit}\nexit 0\n",
             log.display()
         );
         write_executable(&bin.join("host"), &prover);
@@ -215,10 +215,11 @@ mod tests {
     }
 
     const SNARK_CALL: &str =
-        "host prove-snark --input out/stark_proof.bin --json out/output.json --json-input out/stark.json";
+        "host wrap-groth16 --input out/succinct.bin --p254-seal out/p254.seal \
+        --json out/output.json --json-input out/stark.json";
 
     #[test]
-    fn prove_uses_the_gpu_build_for_the_stark_when_a_gpu_answers() {
+    fn prove_uses_the_gpu_build_for_the_stark_and_the_recursion_when_a_gpu_answers() {
         let run = run_job(
             "gpu",
             job(),
@@ -232,7 +233,8 @@ mod tests {
         assert_eq!(
             run.calls,
             vec![
-                "host-gpu prove-stark --input out/input.bin --elf guest.bin --output out/stark_proof.bin --json out/stark.json",
+                "host-gpu prove-succinct --input out/input.bin --elf guest.bin --output out/succinct.bin --json out/stark.json \
+                 --p254-seal out/p254.seal",
                 SNARK_CALL,
             ]
         );
@@ -250,7 +252,7 @@ mod tests {
             },
         );
         assert!(run.success);
-        assert!(run.calls[0].starts_with("host prove-stark"));
+        assert!(run.calls[0].starts_with("host prove-succinct"));
         assert_eq!(run.calls[1], SNARK_CALL);
     }
 
@@ -266,7 +268,7 @@ mod tests {
             },
         );
         assert!(run.success);
-        assert!(run.calls[0].starts_with("host prove-stark"));
+        assert!(run.calls[0].starts_with("host prove-succinct"));
         assert_eq!(run.calls[1], SNARK_CALL);
     }
 
@@ -283,7 +285,7 @@ mod tests {
         );
         assert!(!run.success);
         assert_eq!(run.calls.len(), 1);
-        assert!(run.calls[0].starts_with("host prove-stark"));
+        assert!(run.calls[0].starts_with("host prove-succinct"));
     }
 
     #[test]

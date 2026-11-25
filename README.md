@@ -45,11 +45,15 @@ Also, rust-bitvmx-zk-proof has their own scripts to help install RiscZero and th
 
 ### GPU image
 
-The prove job runs `jobtypes/scripts/prove.sh`, which is uploaded with the input of each job. It runs the stark with
-`host-gpu` when the image has it and `nvidia-smi` finds a GPU, otherwise with `host`, and the snark always with `host`. This lets one image use a build with cuda for the stark (about 150 times faster than cpu) while the snark keeps
-running on cpu: the cuda groth16 prover crashes with `an illegal memory access was encountered`.
+The prove job runs `jobtypes/scripts/prove.sh`, which is uploaded with the input of each job. It runs `prove-succinct`
+(the stark of each segment, the recursion that joins them into one proof and the identity_p254 step) with `host-gpu`
+when the image has it and `nvidia-smi` finds a GPU, otherwise with `host`. Then it runs `wrap-groth16`, the groth16
+wrap in docker, with `host`: the cuda groth16 prover crashes on the T4 with `an illegal memory access was encountered`.
+On a g4dn.xlarge a proof of 3 or 10 blocks of the check fork guest takes about 70 seconds, and one of 100 blocks about
+4 minutes, plus about 80 seconds of disk prefetch on the first job of an instance.
 
-An image for a T4 GPU (g4dn) needs, on top of the setup above:
+`scripts/build-ami.sh` of rust-bitvmx-zk-proof builds this image from scratch with one command. An image for a T4 GPU
+(g4dn) has, on top of the setup above:
 - The NVIDIA driver (`ubuntu-drivers install`, then reboot) and the CUDA toolkit 12.9.
 - `protobuf-compiler`, `clang`, `libclang-dev` and `cmake`, needed to build with cuda.
 - `host-gpu`: `host` built with `cargo build --release -p host --features risc0-zkvm/cuda` on a machine with the GPU,
