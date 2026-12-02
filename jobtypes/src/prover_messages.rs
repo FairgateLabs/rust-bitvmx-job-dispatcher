@@ -139,8 +139,8 @@ mod tests {
         gpu_build: bool,
         /// `nvidia-smi` finds a GPU.
         gpu_answers: bool,
-        /// prove-succinct, which makes the stark, fails.
-        stark_fails: bool,
+        /// `prove-succinct` (stark, recursion and identity_p254) exits with an error.
+        succinct_fails: bool,
     }
 
     struct Run {
@@ -165,9 +165,9 @@ mod tests {
         fs::write(repo.join("out/prove.sh"), PROVE_SCRIPT).unwrap();
 
         let log = root.join("calls.log");
-        let stark_exit = if machine.stark_fails { 3 } else { 0 };
+        let succinct_exit = if machine.succinct_fails { 3 } else { 0 };
         let prover = format!(
-            "#!/bin/sh\necho \"$(basename \"$0\") $*\" >> '{}'\n[ \"$1\" = prove-succinct ] && exit {stark_exit}\nexit 0\n",
+            "#!/bin/sh\necho \"$(basename \"$0\") $*\" >> '{}'\n[ \"$1\" = prove-succinct ] && exit {succinct_exit}\nexit 0\n",
             log.display()
         );
         write_executable(&bin.join("host"), &prover);
@@ -226,7 +226,7 @@ mod tests {
             Machine {
                 gpu_build: true,
                 gpu_answers: true,
-                stark_fails: false,
+                succinct_fails: false,
             },
         );
         assert!(run.success);
@@ -248,7 +248,7 @@ mod tests {
             Machine {
                 gpu_build: true,
                 gpu_answers: false,
-                stark_fails: false,
+                succinct_fails: false,
             },
         );
         assert!(run.success);
@@ -264,7 +264,7 @@ mod tests {
             Machine {
                 gpu_build: false,
                 gpu_answers: true,
-                stark_fails: false,
+                succinct_fails: false,
             },
         );
         assert!(run.success);
@@ -273,14 +273,14 @@ mod tests {
     }
 
     #[test]
-    fn prove_stops_when_the_stark_fails() {
+    fn prove_stops_when_prove_succinct_fails() {
         let run = run_job(
             "stark-fails",
             job(),
             Machine {
                 gpu_build: false,
                 gpu_answers: false,
-                stark_fails: true,
+                succinct_fails: true,
             },
         );
         assert!(!run.success);
@@ -296,7 +296,7 @@ mod tests {
             Machine {
                 gpu_build: false,
                 gpu_answers: false,
-                stark_fails: false,
+                succinct_fails: false,
             },
         );
         assert!(run.success);
