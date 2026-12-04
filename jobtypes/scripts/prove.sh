@@ -1,11 +1,12 @@
 #!/bin/sh
-# Proves a RISC Zero guest: a stark first, then the groth16 snark that wraps it.
+# Proves a RISC Zero guest: first the stark of each segment, joined into one succinct proof, then the groth16 snark
+# that wraps it.
 #
 # Usage: prove.sh <input> <elf> <output_dir>
 #
 # It runs from the directory of the prover repository, so the binaries are found relative to it. It writes
-# <output_dir>/stark_proof.bin, <output_dir>/stark.json and <output_dir>/output.json, which is the result the
-# dispatcher reads.
+# <output_dir>/succinct.bin, <output_dir>/p254.seal, <output_dir>/stark.json and <output_dir>/output.json, which is the
+# result the dispatcher reads.
 #
 # Environment (optional):
 #   PREFETCH_DIR  where to look for the files of the groth16 prover (default /var/lib/containerd).
@@ -50,9 +51,10 @@ prefetch_groth16_files() {
             sh -c 'dd if="$0" of=/dev/null bs=1M skip=$(($1 * CHUNK_MIB)) count="$CHUNK_MIB" 2>/dev/null'
 }
 
-# `host` is the CPU build. `host-gpu` is the cuda build, present only on GPU images, and much faster for the
-# stark. It is used only when a GPU answers: the GPU image can run on an instance type without a GPU, or with a
-# driver that did not load. The snark always runs with `host`: the cuda groth16 prover crashes.
+# `host` is the CPU build. `host-gpu` is the cuda build, present only on GPU images, and much faster for the stark
+# and the recursion. It is used only when a GPU answers: the GPU image can run on an instance type without a GPU, or
+# with a driver that did not load. The groth16 wrap always runs with `host`, which makes it in docker: the cuda groth16
+# prover crashes on the T4 with `an illegal memory access was encountered`.
 STARK_BIN=$BIN/host
 if [ -x "$BIN/host-gpu" ] && nvidia-smi -L >/dev/null 2>&1; then
     STARK_BIN=$BIN/host-gpu
@@ -63,15 +65,18 @@ echo "stark with $STARK_BIN, snark with $SNARK_BIN"
 # A failed prefetch only makes the snark slower.
 prefetch_groth16_files
 
-# Each step writes its own json: prove-snark overwrites the json it writes, so a failed snark must not be able
-# to overwrite the stark result it reads.
-"$STARK_BIN" prove-stark \
+# prove-succinct proves each segment, joins the proofs into one succinct proof (the recursion) and writes the seal
+# that the groth16 wrap takes. Each step writes its own json, so a failed wrap cannot overwrite the result of
+# prove-succinct that it reads.
+"$STARK_BIN" prove-succinct \
     --input "$INPUT" \
     --elf "$ELF" \
-    --output "$OUT/stark_proof.bin" \
-    --json "$OUT/stark.json" || exit
+    --output "$OUT/succinct.bin" \
+    --json "$OUT/stark.json" \
+    --p254-seal "$OUT/p254.seal" || exit
 
-"$SNARK_BIN" prove-snark \
-    --input "$OUT/stark_proof.bin" \
+"$SNARK_BIN" wrap-groth16 \
+    --input "$OUT/succinct.bin" \
+    --p254-seal "$OUT/p254.seal" \
     --json "$OUT/output.json" \
     --json-input "$OUT/stark.json"

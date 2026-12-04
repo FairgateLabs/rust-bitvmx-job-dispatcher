@@ -4,9 +4,10 @@ aws:
   secret_access_key: (env:AWS_SECRET_ACCESS_KEY)
 
 ec2:
-  # GPU image (T4, g4dn): stark on `host-gpu` (built with cuda), snark on `host` (cpu).
+  # GPU image (T4, g4dn) built by scripts/build-ami.sh of rust-bitvmx-zk-proof, with risc0 3.1.0: stark and recursion
+  # on `host-gpu` (built with cuda), groth16 wrap on `host` (cpu).
   # The check fork guest is at /home/ubuntu/rust-bitvmx-zk-proof/guests/check-fork-guest.bin.
-  image_id: "ami-0a6872c96575d5907"
+  image_id: "ami-0a1a4eb707af8b006"
   instance_profile_arn: "arn:aws:iam::280362093965:instance-profile/ZKP"
   # The GPU quota is 8 vCPU and each g4dn.xlarge uses 4.
   max_running_instances: 2
@@ -16,7 +17,7 @@ s3:
   bucket: "job-dispatcher-bucket"
 
 ssm:
-  # A 100 block snark takes about an hour on cpu, the default SSM timeout is 1 hour.
+  # Upper bound for one prove job, also on an instance without a GPU; the default SSM timeout is 1 hour.
   execution_timeout_secs: 7200
 
 paths:

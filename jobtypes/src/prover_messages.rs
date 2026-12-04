@@ -139,8 +139,8 @@ mod tests {
         gpu_build: bool,
         /// `nvidia-smi` finds a GPU.
         gpu_answers: bool,
-        /// The stark fails.
-        stark_fails: bool,
+        /// `prove-succinct` (stark, recursion and identity_p254) exits with an error.
+        succinct_fails: bool,
     }
 
     struct Run {
@@ -165,9 +165,9 @@ mod tests {
         fs::write(repo.join("out/prove.sh"), PROVE_SCRIPT).unwrap();
 
         let log = root.join("calls.log");
-        let stark_exit = if machine.stark_fails { 3 } else { 0 };
+        let succinct_exit = if machine.succinct_fails { 3 } else { 0 };
         let prover = format!(
-            "#!/bin/sh\necho \"$(basename \"$0\") $*\" >> '{}'\n[ \"$1\" = prove-stark ] && exit {stark_exit}\nexit 0\n",
+            "#!/bin/sh\necho \"$(basename \"$0\") $*\" >> '{}'\n[ \"$1\" = prove-succinct ] && exit {succinct_exit}\nexit 0\n",
             log.display()
         );
         write_executable(&bin.join("host"), &prover);
@@ -215,24 +215,26 @@ mod tests {
     }
 
     const SNARK_CALL: &str =
-        "host prove-snark --input out/stark_proof.bin --json out/output.json --json-input out/stark.json";
+        "host wrap-groth16 --input out/succinct.bin --p254-seal out/p254.seal \
+        --json out/output.json --json-input out/stark.json";
 
     #[test]
-    fn prove_uses_the_gpu_build_for_the_stark_when_a_gpu_answers() {
+    fn prove_uses_the_gpu_build_for_the_stark_and_the_recursion_when_a_gpu_answers() {
         let run = run_job(
             "gpu",
             job(),
             Machine {
                 gpu_build: true,
                 gpu_answers: true,
-                stark_fails: false,
+                succinct_fails: false,
             },
         );
         assert!(run.success);
         assert_eq!(
             run.calls,
             vec![
-                "host-gpu prove-stark --input out/input.bin --elf guest.bin --output out/stark_proof.bin --json out/stark.json",
+                "host-gpu prove-succinct --input out/input.bin --elf guest.bin --output out/succinct.bin --json out/stark.json \
+                 --p254-seal out/p254.seal",
                 SNARK_CALL,
             ]
         );
@@ -246,11 +248,11 @@ mod tests {
             Machine {
                 gpu_build: true,
                 gpu_answers: false,
-                stark_fails: false,
+                succinct_fails: false,
             },
         );
         assert!(run.success);
-        assert!(run.calls[0].starts_with("host prove-stark"));
+        assert!(run.calls[0].starts_with("host prove-succinct"));
         assert_eq!(run.calls[1], SNARK_CALL);
     }
 
@@ -262,28 +264,28 @@ mod tests {
             Machine {
                 gpu_build: false,
                 gpu_answers: true,
-                stark_fails: false,
+                succinct_fails: false,
             },
         );
         assert!(run.success);
-        assert!(run.calls[0].starts_with("host prove-stark"));
+        assert!(run.calls[0].starts_with("host prove-succinct"));
         assert_eq!(run.calls[1], SNARK_CALL);
     }
 
     #[test]
-    fn prove_stops_when_the_stark_fails() {
+    fn prove_stops_when_prove_succinct_fails() {
         let run = run_job(
             "stark-fails",
             job(),
             Machine {
                 gpu_build: false,
                 gpu_answers: false,
-                stark_fails: true,
+                succinct_fails: true,
             },
         );
         assert!(!run.success);
         assert_eq!(run.calls.len(), 1);
-        assert!(run.calls[0].starts_with("host prove-stark"));
+        assert!(run.calls[0].starts_with("host prove-succinct"));
     }
 
     #[test]
@@ -294,7 +296,7 @@ mod tests {
             Machine {
                 gpu_build: false,
                 gpu_answers: false,
-                stark_fails: false,
+                succinct_fails: false,
             },
         );
         assert!(run.success);
