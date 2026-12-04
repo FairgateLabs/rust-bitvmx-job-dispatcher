@@ -45,6 +45,9 @@ Also, rust-bitvmx-zk-proof has their own scripts to help install RiscZero and th
 
 ### GPU image
 
+[docs/prover-on-aws.md](docs/prover-on-aws.md) explains how the pieces of the prover fit together, how to rebuild them
+and how to run a proof on AWS.
+
 The prove job runs `jobtypes/scripts/prove.sh`, which is uploaded with the input of each job. It runs `prove-succinct`
 (the stark of each segment, the recursion that joins them into one proof and the identity_p254 step) with `host-gpu`
 when the image has it and `nvidia-smi` finds a GPU, otherwise with `host`. Then it runs `wrap-groth16`, the groth16
